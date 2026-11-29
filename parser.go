@@ -15,6 +15,7 @@ package nats
 
 import (
 	"fmt"
+	"math"
 )
 
 type msgArg struct {
@@ -524,11 +525,11 @@ func (nc *Conn) processHeaderMsgArgs(arg []byte) error {
 	if nc.ps.ma.sid < 0 {
 		return fmt.Errorf("nats: processHeaderMsgArgs Bad or Missing Sid: '%s'", arg)
 	}
-	if nc.ps.ma.hdr < 0 || nc.ps.ma.hdr > nc.ps.ma.size {
-		return fmt.Errorf("nats: processHeaderMsgArgs Bad or Missing Header Size: '%s'", arg)
-	}
 	if nc.ps.ma.size < 0 {
 		return fmt.Errorf("nats: processHeaderMsgArgs Bad or Missing Size: '%s'", arg)
+	}
+	if nc.ps.ma.hdr < 0 || nc.ps.ma.hdr > nc.ps.ma.size {
+		return fmt.Errorf("nats: processHeaderMsgArgs Bad or Missing Header Size: '%s'", arg)
 	}
 	return nil
 }
@@ -549,7 +550,13 @@ func parseInt64(d []byte) (n int64) {
 		if dec < ascii_0 || dec > ascii_9 {
 			return -1
 		}
-		n = n*10 + (int64(dec) - ascii_0)
+		digit := int64(dec) - ascii_0
+		// Reject values that would overflow int64 instead of letting
+		// them wrap around to a different, seemingly valid number.
+		if n > (math.MaxInt64-digit)/10 {
+			return -1
+		}
+		n = n*10 + digit
 	}
 	return n
 }
